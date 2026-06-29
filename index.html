@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>都道府県ランキングクイズ</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f5f7fa;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            font-size: 24px;
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+        .mode-buttons {
+            margin-bottom: 20px;
+        }
+        button.mode-btn {
+            font-size: 18px;
+            padding: 10px 20px;
+            margin: 0 10px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background-color: #3498db;
+            color: white;
+            transition: background 0.2s;
+        }
+        button.mode-btn:hover {
+            background-color: #2980b9;
+        }
+        button.active {
+            background-color: #2c3e50 !important;
+            font-weight: bold;
+        }
+        .quiz-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 25px;
+            width: 90%;
+            max-width: 800px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .question-title {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        .ranking-box {
+            background-color: #edf2f7;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 20px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            min-height: 100px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .result-message {
+            font-size: 36px;
+            font-weight: bold;
+            height: 50px;
+            margin-bottom: 20px;
+        }
+        .result-correct {
+            color: #ff0000; /* 赤で大きく表示 */
+        }
+        .result-incorrect {
+            color: #000000; /* 黒で表示 */
+        }
+        .choices-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 12px;
+            width: 90%;
+            max-width: 800px;
+            margin-bottom: 40px;
+        }
+        button.choice-btn {
+            font-size: 16px;
+            padding: 12px;
+            background-color: #fff;
+            border: 2px solid #cbd5e0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        button.choice-btn:hover {
+            background-color: #e2e8f0;
+            border-color: #a0aec0;
+        }
+        .nav-buttons {
+            margin-top: 15px;
+        }
+        button.nav-btn {
+            font-size: 16px;
+            padding: 8px 16px;
+            background-color: #718096;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>都道府県ランキングクイズ</h1>
+
+    <div class="mode-buttons">
+        <button id="btn-normal" class="mode-btn active" onclick="setMode('normal')">No.通り</button>
+        <button id="btn-shuffle" class="mode-btn" onclick="setMode('shuffle')">シャッフル</button>
+    </div>
+
+    <div class="quiz-container">
+        <div class="question-title">次の都道府県のランキングの生産品は？</div>
+        <div id="ranking-display" class="ranking-box">データを読み込んでいます...</div>
+        <div id="result-display" class="result-message"></div>
+        
+        <div class="nav-buttons">
+            <span id="progress-display">0 / 0</span>
+            <button id="btn-next" class="nav-btn" onclick="nextQuestion()" style="margin-left: 15px; display: none;">次の問題へ</button>
+        </div>
+    </div>
+
+    <div id="choices-grid" class="choices-container"></div>
+
+    <script>
+        // Excelから抽出した39個の全データ
+        const quizData = [
+            { no: 1, name: "米", ranking: "1位: 新潟県, 2位: 北海道, 3位: 秋田県" },
+            { no: 2, name: "小麦", ranking: "1位: 北海道, 2位: 福岡県, 3位: 佐賀県" },
+            { no: 3, name: "大豆", ranking: "1位: 北海道, 2位: 宮城県, 3位: 秋田県" },
+            { no: 4, name: "じゃがいも", ranking: "1位: 北海道, 2位: 長崎県, 3位: 鹿児島県" },
+            { no: 5, name: "さつまいも", ranking: "1位: 鹿児島県, 2位: 茨城県, 3位: 千葉県" },
+            { no: 6, name: "茶", ranking: "1位: 静岡県, 2位: 鹿児島県, 3位: 三重県" },
+            { no: 7, name: "砂糖（てんさい・サトウキビ）", ranking: "1位: 北海道, 2位: 鹿児島県, 3位: 沖縄県" },
+            { no: 8, name: "キャベツ", ranking: "1位: 愛知県, 2位: 群馬県, 3位: 千葉県" },
+            { no: 9, name: "はくさい", ranking: "1位: 茨城県, 2位: 長野県, 3位: 兵庫県" },
+            { no: 10, name: "レタス", ranking: "1位: 長野県, 2位: 茨城県, 3位: 群馬県" },
+            { no: 11, name: "たまねぎ", ranking: "1位: 北海道, 2位: 佐賀県, 3位: 兵庫県" },
+            { no: 12, name: "トマト", ranking: "1位: 熊本県, 2位: 北海道, 3位: 愛知県" },
+            { no: 13, name: "なす", ranking: "1位: 高知県, 2位: 熊本県, 3位: 群馬県" },
+            { no: 14, name: "ピーマン", ranking: "1位: 茨城県, 2位: 宮崎県, 3位: 高知県" },
+            { no: 15, name: "きゅうり", ranking: "1位: 宮崎県, 2位: 群馬県, 3位: 埼玉県" },
+            { no: 16, name: "にんじん", ranking: "1位: 北海道, 2位: 千葉県, 3位: 徳島県" },
+            { no: 17, name: "だいこん", ranking: "1位: 北海道, 2位: 千葉県, 3位: 青森県" },
+            { no: 18, name: "ねぎ", ranking: "1位: 千葉県, 2位: 茨城県, 3位: 埼玉県" },
+            { no: 19, name: "すいか", ranking: "1位: 熊本県, 2位: 千葉県, 3位: 山形県" },
+            { no: 20, name: "みかん", ranking: "1位: 和歌山県, 2位: 愛媛県, 3位: 静岡県" },
+            { no: 21, name: "りんご", ranking: "1位: 青森県, 2位: 長野県, 3位: 岩手県" },
+            { no: 22, name: "ぶどう", ranking: "1位: 山梨県, 2位: 長野県, 3位: 岡山県" },
+            { no: 23, name: "なし", ranking: "1位: 千葉県, 2位: 茨城県, 3位: 栃木県" },
+            { no: 24, name: "もも", ranking: "1位: 山梨県, 2位: 福島県, 3位: 長野県" },
+            { no: 25, name: "さくらんぼ", ranking: "1位: 山形県, 2位: 青森県, 3位: 山梨県" },
+            { no: 26, name: "かき", ranking: "1位: 和歌山県, 2位: 奈良県, 3位: 福岡県" },
+            { no: 27, name: "乳用牛", ranking: "1位: 北海道, 2位: 栃木県, 3位: 熊本県" },
+            { no: 28, name: "肉用牛", ranking: "1位: 鹿児島県, 2位: 北海道, 3位: 宮崎県" },
+            { no: 29, name: "豚", ranking: "1位: 鹿児島県, 2位: 宮崎県, 3位: 茨城県" },
+            { no: 30, name: "にわとり（ブロイラー）", ranking: "1位: 宮崎県, 2位: 鹿児島県, 3位: 岩手県" },
+            { no: 31, name: "卵（鶏卵）", ranking: "1位: 茨城県, 2位: 鹿児島県, 3位: 岡山県" },
+            { no: 32, name: "牛乳", ranking: "1位: 北海道, 2位: 栃木県, 3位: 熊本県" },
+            { no: 33, name: "まぐろ", ranking: "1位: 静岡県, 2位: 高知県, 3位: 鹿児島県" },
+            { no: 34, name: "かつお", ranking: "1位: 高知県, 2位: 静岡県, 3位: 宮城県" },
+            { no: 35, name: "さけ", ranking: "1位: 北海道, 2位: 岩手県, 3位: 青森県" },
+            { no: 36, name: "かき（貝）", ranking: "1位: 広島県, 2位: 宮城県, 3位: 岡山県" },
+            { no: 37, name: "ほたて貝", ranking: "1位: 北海道, 2位: 青森県, 3位: 岩手県" },
+            { no: 38, name: "のり", ranking: "1位: 佐賀県, 2位: 兵庫県, 3位: 福岡県" },
+            { no: 39, name: "わかめ", ranking: "1位: 岩手県, 2位: 宮城県, 3位: 徳島県" }
+        ];
+
+        let currentQuestions = [];
+        let currentIndex = 0;
+        let currentMode = 'normal';
+
+        window.onload = function() {
+            initChoices();
+            startQuiz();
+        };
+
+        // 選択肢（39個の生産品ボタン）の生成
+        function initChoices() {
+            const grid = document.getElementById('choices-grid');
+            grid.innerHTML = '';
+            // 選択肢は常にNo.順で見やすく表示
+            quizData.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.textContent = item.name;
+                btn.onclick = () => selectAnswer(item.name);
+                grid.appendChild(btn);
+            });
+        }
+
+        // クイズデータの読み込み・リセット
+        function startQuiz() {
+            currentIndex = 0;
+            document.getElementById('result-display').textContent = '';
+            document.getElementById('btn-next').style.display = 'none';
+
+            if (currentMode === 'normal') {
+                currentQuestions = [...quizData].sort((a, b) => a.no - b.no);
+            } else {
+                currentQuestions = [...quizData];
+                for (let i = currentQuestions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [currentQuestions[i], currentQuestions[j]] = [currentQuestions[j], currentQuestions[i]];
+                }
+            }
+            showQuestion();
+        }
+
+        // モード変更
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('btn-normal').classList.toggle('active', mode === 'normal');
+            document.getElementById('btn-shuffle').classList.toggle('active', mode === 'shuffle');
+            startQuiz();
+        }
+
+        // 問題の表示
+        function showQuestion() {
+            if (currentIndex >= currentQuestions.length) {
+                alert("すべての問題が終わりました！最初から始めます。");
+                startQuiz();
+                return;
+            }
+
+            const q = currentQuestions[currentIndex];
+            document.getElementById('ranking-display').textContent = q.ranking;
+            document.getElementById('progress-display').textContent = `${currentIndex + 1} / ${currentQuestions.length} 問目`;
+            document.getElementById('result-display').textContent = '';
+            document.getElementById('btn-next').style.display = 'none';
+        }
+
+        // 解答判定
+        function selectAnswer(selectedName) {
+            const correctAnswer = currentQuestions[currentIndex].name;
+            const resultDiv = document.getElementById('result-display');
+
+            if (selectedName === correctAnswer) {
+                resultDiv.textContent = '正解！';
+                resultDiv.className = 'result-message result-correct';
+                document.getElementById('btn-next').style.display = 'inline-block'; // 正解時のみ次の問題へのボタンを表示
+            } else {
+                resultDiv.textContent = 'もう1回がんばれ';
+                resultDiv.className = 'result-message result-incorrect';
+                document.getElementById('btn-next').style.display = 'none';
+            }
+        }
+
+        // 次の問題へ
+        function nextQuestion() {
+            currentIndex++;
+            showQuestion();
+        }
+    </script>
+</body>
+</html>
